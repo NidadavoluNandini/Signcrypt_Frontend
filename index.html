@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🤟 Sign Language Recognition</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            color: #5a67d8;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+        
+        .header p {
+            color: #718096;
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+        }
+        
+        .status {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        
+        .status.connected {
+            background-color: #c6f6d5;
+            color: #22543d;
+        }
+        
+        .status.disconnected {
+            background-color: #fed7d7;
+            color: #742a2a;
+        }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .card h3 {
+            font-size: 1.5rem;
+            color: #2d3748;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .video-container {
+            position: relative;
+            background: #f7fafc;
+            border-radius: 15px;
+            overflow: hidden;
+            min-height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px dashed #e2e8f0;
+        }
+        
+        #videoElement, #processedVideo {
+            width: 100%;
+            height: auto;
+            border-radius: 15px;
+            max-height: 300px;
+            object-fit: cover;
+        }
+        
+        .start-webcam-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .start-webcam-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .start-webcam-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .text-area {
+            background: #f7fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 15px;
+            padding: 20px;
+            min-height: 120px;
+            font-size: 1.1rem;
+            color: #2d3748;
+            line-height: 1.6;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            flex: 1;
+            min-width: 120px;
+        }
+        
+        .btn-success {
+            background: #48bb78;
+            color: white;
+            box-shadow: 0 4px 15px rgba(72, 187, 120, 0.3);
+        }
+        
+        .btn-success:hover:not(:disabled) {
+            background: #38a169;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(72, 187, 120, 0.4);
+        }
+        
+        .btn-danger {
+            background: #f56565;
+            color: white;
+            box-shadow: 0 4px 15px rgba(245, 101, 101, 0.3);
+        }
+        
+        .btn-danger:hover:not(:disabled) {
+            background: #e53e3e;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(245, 101, 101, 0.4);
+        }
+        
+        .btn-primary {
+            background: #4299e1;
+            color: white;
+            box-shadow: 0 4px 15px rgba(66, 153, 225, 0.3);
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            background: #3182ce;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(66, 153, 225, 0.4);
+        }
+        
+        .btn-warning {
+            background: #ed8936;
+            color: white;
+            box-shadow: 0 4px 15px rgba(237, 137, 54, 0.3);
+        }
+        
+        .btn-warning:hover:not(:disabled) {
+            background: #dd6b20;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(237, 137, 54, 0.4);
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        
+        .predictions-card {
+            grid-column: 1 / -1;
+        }
+        
+        .recent-predictions-section {
+            margin-bottom: 30px;
+        }
+        
+        .recent-predictions-section h4 {
+            font-size: 1.1rem;
+            color: #4a5568;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+        
+        .recent-predictions-list {
+            background: #f7fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+            padding: 15px;
+        }
+        
+        .recent-prediction-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: white;
+            border-radius: 10px;
+            padding: 10px 15px;
+            margin-bottom: 8px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .recent-prediction-item:last-child {
+            margin-bottom: 0;
+        }
+        
+        .prediction-char {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #2d3748;
+            background: #667eea;
+            color: white;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .prediction-info {
+            flex: 1;
+            margin-left: 15px;
+        }
+        
+        .prediction-time {
+            font-size: 0.8rem;
+            color: #718096;
+            font-weight: 500;
+        }
+        
+        .prediction-date {
+            font-size: 0.75rem;
+            color: #a0aec0;
+        }
+        
+        .no-predictions {
+            text-align: center;
+            color: #a0aec0;
+            font-style: italic;
+            padding: 30px;
+        }
+        
+        .prediction-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .prediction-item {
+            background: #f7fafc;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            border: 2px solid #e2e8f0;
+            transition: all 0.2s;
+        }
+        
+        .prediction-item:hover {
+            border-color: #667eea;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .prediction-item h4 {
+            font-size: 1rem;
+            color: #4a5568;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+        
+        .prediction-item p {
+            font-size: 1.1rem;
+            color: #2d3748;
+            font-weight: 600;
+        }
+        
+        .instructions {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        
+        .instructions h4 {
+            color: #2d3748;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+        
+        .instructions ul {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .instructions li {
+            padding: 8px 0;
+            color: #4a5568;
+            position: relative;
+            padding-left: 25px;
+        }
+        
+        .instructions li:before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            color: #48bb78;
+            font-weight: bold;
+        }
+        
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .controls {
+                justify-content: center;
+            }
+            
+            .btn {
+                min-width: 100px;
+                flex: none;
+            }
+        }
+        
+        .floating-chat {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.5rem;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .floating-chat:hover {
+            transform: scale(1.1);
+        }
+        
+        .placeholder-text {
+            color: #a0aec0;
+            font-style: italic;
+            text-align: center;
+            padding: 40px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header Section -->
+        <div class="header">
+            <h1>🤟 Sign Language Recognition</h1>
+            <p>Use your webcam to recognize ASL gestures in real-time</p>
+            <div id="status" class="status disconnected">Connecting...</div>
+        </div>
+
+        <!-- Instructions -->
+        <div class="instructions">
+            <h4>📋 How to Use:</h4>
+            <ul>
+                <li>Start your webcam by clicking the "Start Webcam" button</li>
+                <li>Show sign language gestures to the camera</li>
+                <li>Confirm each gesture with the "Next" gesture to add it to text</li>
+                <li>Use special gestures: Backspace, Blankspace, and Speak</li>
+                <li>Control playback with SPEAK, CLEAR, and Auto-Speak toggle</li>
+            </ul>
+        </div>
+
+        <!-- Main Content Grid -->
+        <div class="main-content">
+            <!-- Gesture Recognition Card -->
+            <div class="card">
+                <h3>Gesture Recognition</h3>
+                <div class="video-container">
+                    <video id="videoElement" autoplay muted style="display: none;"></video>
+                    <canvas id="processedCanvas" style="display: none; width: 100%; height: auto; border-radius: 15px; max-height: 300px;"></canvas>
+                    <button id="startBtn" class="start-webcam-btn">📹 Start Webcam</button>
+                </div>
+                <div class="controls">
+                    <button id="stopBtn" class="btn btn-danger" disabled>⏹️ Stop</button>
+                    <button id="toggleAutoSpeak" class="btn btn-primary">🤖 Auto-Speak: ON</button>
+                </div>
+            </div>
+
+            <!-- Detected Text Card -->
+            <div class="card">
+                <h3>Detected Text</h3>
+                <div id="displayedText" class="text-area">Detected letters will appear here...</div>
+                <div class="controls">
+                    <button id="speakBtn" class="btn btn-success">🔊 Speak</button>
+                    <button id="clearBtn" class="btn btn-warning">🗑️ Clear</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Predictions -->
+        <div class="card predictions-card">
+            <h3>📊 Recent Predictions</h3>
+            
+            <!-- Top 5 Recent Predictions List -->
+            <div class="recent-predictions-section">
+                <h4>🕒 Last 5 Confirmed Predictions</h4>
+                <div id="recentPredictionsList" class="recent-predictions-list">
+                    <div class="no-predictions">No predictions yet...</div>
+                </div>
+                <button id="clearPredictionsBtn" class="btn btn-warning" style="margin-top: 15px;">🗑️ Clear Predictions</button>
+            </div>
+            
+            <!-- Current Status Grid -->
+            <div class="prediction-grid">
+                <div class="prediction-item">
+                    <h4>Current Gesture</h4>
+                    <p id="currentGesture">None</p>
+                </div>
+                <div class="prediction-item">
+                    <h4>Prediction</h4>
+                    <p id="predictedCharacter">None</p>
+                </div>
+                <div class="prediction-item">
+                    <h4>Stability</h4>
+                    <p id="stabilityInfo">0/10</p>
+                </div>
+                <div class="prediction-item">
+                    <h4>Action</h4>
+                    <p id="actionText">Waiting...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Chat Button -->
+    <div class="floating-chat">💬</div>
+
+    <script>
+        const socket = io();
+        let videoStream = null;
+        let isStreaming = false;
+        let autoSpeakEnabled = true;
+        
+        // DOM elements
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const speakBtn = document.getElementById('speakBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const toggleAutoSpeakBtn = document.getElementById('toggleAutoSpeak');
+        const clearPredictionsBtn = document.getElementById('clearPredictionsBtn');
+        const videoElement = document.getElementById('videoElement');
+        const processedCanvas = document.getElementById('processedCanvas');
+        const displayedText = document.getElementById('displayedText');
+        const status = document.getElementById('status');
+        const currentGesture = document.getElementById('currentGesture');
+        const predictedCharacter = document.getElementById('predictedCharacter');
+        const stabilityInfo = document.getElementById('stabilityInfo');
+        const actionText = document.getElementById('actionText');
+        const recentPredictionsList = document.getElementById('recentPredictionsList');
+        
+        // Socket event listeners
+        socket.on('connect', function() {
+            status.textContent = '🟢 Connected to server';
+            status.className = 'status connected';
+        });
+        
+        socket.on('disconnect', function() {
+            status.textContent = '🔴 Disconnected from server';
+            status.className = 'status disconnected';
+        });
+        
+        socket.on('status', function(data) {
+            console.log('Status:', data.msg);
+        });
+        
+        socket.on('prediction_result', function(data) {
+            // Update the canvas with processed image
+            if (data.processed_image) {
+                const img = new Image();
+                img.onload = function() {
+                    const ctx = processedCanvas.getContext('2d');
+                    processedCanvas.width = img.width;
+                    processedCanvas.height = img.height;
+                    ctx.drawImage(img, 0, 0);
+                };
+                img.src = data.processed_image;
+            }
+            
+            // Update prediction info
+            const pred = data.prediction_data;
+            
+            if (pred.predicted_character) {
+                predictedCharacter.textContent = pred.predicted_character;
+            }
+            
+            if (pred.current_character) {
+                currentGesture.textContent = pred.current_character + pred.action_text;
+            } else {
+                currentGesture.textContent = 'None';
+            }
+            
+            stabilityInfo.textContent = `${pred.stability_count}/${pred.min_stable_frames}`;
+            displayedText.textContent = pred.displayed_text || 'Detected letters will appear here...';
+            
+            if (pred.action_text) {
+                actionText.textContent = pred.action_text.substring(1); // Remove leading space
+            } else {
+                actionText.textContent = 'Waiting...';
+            }
+        });
+        
+        socket.on('word_completed', function(data) {
+            if (autoSpeakEnabled && 'speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(data.word);
+                utterance.rate = 0.8;
+                speechSynthesis.speak(utterance);
+            }
+        });
+        
+        socket.on('speak_text', function(data) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(data.text);
+                utterance.rate = 0.8;
+                speechSynthesis.speak(utterance);
+            } else {
+                alert('Text to speech not supported in this browser');
+            }
+        });
+        
+        socket.on('recent_predictions_updated', function(data) {
+            updateRecentPredictionsList(data.predictions);
+        });
+        
+        socket.on('text_cleared', function(data) {
+            displayedText.textContent = 'Detected letters will appear here...';
+        });
+        
+        socket.on('auto_speak_status', function(data) {
+            autoSpeakEnabled = data.enabled;
+            toggleAutoSpeakBtn.textContent = `🤖 Auto-Speak: ${autoSpeakEnabled ? 'ON' : 'OFF'}`;
+        });
+        
+        socket.on('error', function(data) {
+            console.error('Server error:', data.message);
+            alert('Error: ' + data.message);
+        });
+        
+        // Button event listeners
+        startBtn.addEventListener('click', startCamera);
+        stopBtn.addEventListener('click', stopCamera);
+        speakBtn.addEventListener('click', speakText);
+        clearBtn.addEventListener('click', clearText);
+        toggleAutoSpeakBtn.addEventListener('click', toggleAutoSpeak);
+        clearPredictionsBtn.addEventListener('click', clearRecentPredictions);
+        
+        function updateRecentPredictionsList(predictions) {
+            if (predictions.length === 0) {
+                recentPredictionsList.innerHTML = '<div class="no-predictions">No predictions yet...</div>';
+                return;
+            }
+            
+            let html = '';
+            predictions.forEach((pred, index) => {
+                html += `
+                    <div class="recent-prediction-item">
+                        <div class="prediction-char">${pred.character}</div>
+                        <div class="prediction-info">
+                            <div class="prediction-time">${pred.timestamp}</div>
+                            <div class="prediction-date">${pred.date}</div>
+                        </div>
+                        <div style="font-size: 0.8rem; color: #667eea; font-weight: 600;">#${index + 1}</div>
+                    </div>
+                `;
+            });
+            recentPredictionsList.innerHTML = html;
+        }
+        
+        async function startCamera() {
+            try {
+                videoStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        width: { ideal: 640 }, 
+                        height: { ideal: 480 },
+                        frameRate: { ideal: 30 }
+                    } 
+                });
+                videoElement.srcObject = videoStream;
+                
+                // Wait for video to load
+                videoElement.onloadedmetadata = function() {
+                    videoElement.play().then(() => {
+                        videoElement.style.display = 'none'; // Keep video hidden, show canvas instead
+                        processedCanvas.style.display = 'block';
+                        startBtn.style.display = 'none';
+                        
+                        startBtn.disabled = true;
+                        stopBtn.disabled = false;
+                        isStreaming = true;
+                        
+                        // Start processing frames after video is ready
+                        processFrames();
+                    }).catch(error => {
+                        console.error('Error playing video:', error);
+                        alert('Error playing video: ' + error.message);
+                    });
+                };
+                
+            } catch (error) {
+                console.error('Error accessing camera:', error);
+                alert('Error accessing camera: ' + error.message);
+            }
+        }
+        
+        function stopCamera() {
+            // Stop streaming flag first
+            isStreaming = false;
+            
+            // Pause video element
+            if (videoElement) {
+                videoElement.pause();
+                videoElement.srcObject = null;
+                videoElement.load(); // This helps reset the video element
+            }
+            
+            // Stop all video tracks
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => {
+                    track.stop();
+                    console.log('Stopped track:', track.kind, track.label);
+                });
+                videoStream = null;
+            }
+            
+            // Clear canvas
+            if (processedCanvas) {
+                const ctx = processedCanvas.getContext('2d');
+                ctx.clearRect(0, 0, processedCanvas.width, processedCanvas.height);
+            }
+            
+            // Update UI
+            videoElement.style.display = 'none';
+            processedCanvas.style.display = 'none';
+            startBtn.style.display = 'block';
+            
+            // Update button states
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            
+            console.log('Camera stopped successfully');
+        }
+        
+        function processFrames() {
+            if (!isStreaming || !videoStream || !videoElement.videoWidth || !videoElement.videoHeight) {
+                if (isStreaming) {
+                    // Video not ready yet, try again in a moment
+                    setTimeout(processFrames, 100);
+                }
+                return;
+            }
+            
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            
+            canvas.width = videoElement.videoWidth;
+            canvas.height = videoElement.videoHeight;
+            
+            ctx.drawImage(videoElement, 0, 0);
+            
+            const imageData = canvas.toDataURL('image/jpeg', 0.8);
+            
+            // Send frame to server for processing
+            socket.emit('process_frame', { image: imageData });
+            
+            // Continue processing at ~10 FPS to avoid overwhelming the server
+            if (isStreaming) {
+                setTimeout(processFrames, 100);
+            }
+        }
+        
+        function speakText() {
+            socket.emit('speak_text');
+        }
+        
+        function clearText() {
+            socket.emit('clear_text');
+        }
+        
+        function toggleAutoSpeak() {
+            socket.emit('toggle_auto_speak');
+        }
+        
+        function clearRecentPredictions() {
+            socket.emit('clear_recent_predictions');
+        }
+        
+        // Handle page unload and visibility change
+        window.addEventListener('beforeunload', function() {
+            stopCamera();
+        });
+        
+        // Stop camera when page becomes hidden (user switches tabs, etc.)
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden && isStreaming) {
+                console.log('Page hidden, stopping camera');
+                stopCamera();
+            }
+        });
+        
+        // Additional cleanup on window focus/blur
+        window.addEventListener('blur', function() {
+            if (isStreaming) {
+                console.log('Window lost focus, stopping camera');
+                stopCamera();
+            }
+        });
+    </script>
+</body>
+</html>
